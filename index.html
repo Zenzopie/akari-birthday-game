@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Birthday Game 💖</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: skyblue;
+      font-family: Arial;
+      text-align: center;
+      touch-action: manipulation;
+    }
+
+    canvas {
+      display: block;
+      margin: auto;
+      background: lightblue;
+    }
+
+    #overlay {
+      position: absolute;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: white;
+      font-size: 28px;
+      background: rgba(0,0,0,0.5);
+      z-index: 10;
+    }
+
+    button {
+      margin-top: 20px;
+      padding: 12px 25px;
+      font-size: 18px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="overlay">
+  <div id="text">💖 For Akari — Tap to Start 💖</div>
+  <button id="startBtn">Start</button>
+</div>
+
+<audio id="flapSound" src="https://www.soundjay.com/button/sounds/button-16.mp3"></audio>
+<audio id="winSound" src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3"></audio>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 400;
+canvas.height = 600;
+
+let bird, pipes, frame, gameRunning, startTime;
+const duration = 10; // ✅ 10 seconds
+
+const overlay = document.getElementById("overlay");
+const text = document.getElementById("text");
+const startBtn = document.getElementById("startBtn");
+
+const flapSound = document.getElementById("flapSound");
+const winSound = document.getElementById("winSound");
+
+function init() {
+  bird = {
+    x: 50,
+    y: 250,
+    width: 30,
+    height: 30,
+    gravity: 0.35,   // smoother
+    lift: -7,        // smoother jump
+    velocity: 0
+  };
+
+  pipes = [];
+  frame = 0;
+  gameRunning = true;
+  startTime = Date.now();
+}
+
+// input
+function handleInput(e) {
+  if (!gameRunning) return;
+  if (e) e.preventDefault();
+
+  bird.velocity = bird.lift;
+  flapSound.currentTime = 0;
+  flapSound.play().catch(()=>{});
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space") handleInput(e);
+});
+document.addEventListener("click", handleInput);
+document.addEventListener("touchstart", handleInput, { passive: false });
+
+startBtn.onclick = startGame;
+
+function startGame() {
+  overlay.style.display = "none";
+  init();
+
+  // ✅ small initial lift (no freeze, no instant fall)
+  bird.velocity = -5;
+
+  loop();
+}
+
+function drawBird() {
+  ctx.fillStyle = "yellow";
+  ctx.fillRect(bird.x, bird.y, bird.width, bird.height);
+}
+
+function drawPipes() {
+  ctx.fillStyle = "green";
+  pipes.forEach(pipe => {
+    ctx.fillRect(pipe.x, 0, pipe.width, pipe.top);
+    ctx.fillRect(pipe.x, canvas.height - pipe.bottom, pipe.width, pipe.bottom);
+  });
+}
+
+function updatePipes() {
+  if (frame % 85 === 0) { // easier
+    let top = Math.random() * 200 + 50;
+    let gap = 160;
+
+    pipes.push({
+      x: canvas.width,
+      width: 50,
+      top: top,
+      bottom: canvas.height - top - gap
+    });
+  }
+
+  pipes.forEach(pipe => {
+    pipe.x -= 2.2;
+
+    if (
+      bird.x < pipe.x + pipe.width &&
+      bird.x + bird.width > pipe.x &&
+      (bird.y < pipe.top || bird.y + bird.height > canvas.height - pipe.bottom)
+    ) {
+      endGame("Game Over 😢", "Retry 🔄");
+    }
+  });
+}
+
+function updateBird() {
+  bird.velocity += bird.gravity;
+  bird.y += bird.velocity;
+
+  if (bird.y > canvas.height || bird.y < 0) {
+    endGame("Game Over 😢", "Retry 🔄");
+  }
+}
+
+function drawTimer(timeLeft) {
+  ctx.fillStyle = "black";
+  ctx.font = "20px Arial";
+  ctx.fillText("Time: " + timeLeft, 10, 30);
+}
+
+function burstEffect() {
+  for (let i = 0; i < 60; i++) {
+    ctx.fillStyle = "white";
+    ctx.beginPath();
+    ctx.arc(
+      Math.random() * canvas.width,
+      Math.random() * canvas.height,
+      Math.random() * 5,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+}
+
+function endGame(message, btnText) {
+  gameRunning = false;
+
+  overlay.style.display = "flex";
+  text.innerText = message;
+
+  startBtn.innerText = btnText;
+  startBtn.onclick = startGame;
+}
+
+function winGame() {
+  gameRunning = false;
+  burstEffect();
+  winSound.play().catch(()=>{});
+
+  overlay.style.display = "flex";
+  text.innerText = "🎉 Happy Birthday Akari ❤️ 🎉";
+
+  startBtn.innerText = "Play Again 💖";
+  startBtn.onclick = startGame;
+}
+
+function loop() {
+  if (!gameRunning) return;
+
+  let elapsed = (Date.now() - startTime) / 1000;
+  let timeLeft = Math.max(0, Math.ceil(duration - elapsed));
+
+  if (elapsed >= duration) {
+    winGame();
+    return;
+  }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawBird();
+  drawPipes();
+  updateBird();
+  updatePipes();
+  drawTimer(timeLeft);
+
+  frame++;
+  requestAnimationFrame(loop);
+}
+</script>
+
+</body>
+</html>
